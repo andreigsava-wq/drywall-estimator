@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="A phone-friendly drywall takeoff calculator. Enter room sizes and get a rough list of sheets, mud, tape, and screws.">
+  <meta name="theme-color" content="#f3efe6">
+  <title>Drywall Estimator</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1714'/%3E%3Crect x='5' y='5' width='10' height='14' fill='%23f3efe6'/%3E%3Crect x='17' y='5' width='10' height='14' fill='%23c4a574'/%3E%3Crect x='5' y='21' width='22' height='6' fill='%238a3b1c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="site-header">
+      <svg class="mark" viewBox="0 0 44 44" aria-hidden="true">
+        <rect width="44" height="44" rx="10" fill="#1a1714"/>
+        <rect x="7" y="7" width="14" height="18" fill="#f3efe6"/>
+        <rect x="23" y="7" width="14" height="18" fill="#c4a574"/>
+        <rect x="7" y="27" width="30" height="10" fill="#8a3b1c"/>
+      </svg>
+      <div>
+        <h1>Drywall Estimator</h1>
+        <p class="lede">Quick material takeoffs from your phone. Rough numbers for sheets, mud, tape, and screws. Not a bid.</p>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div>
+        <section class="panel" aria-labelledby="rooms-title">
+          <div class="panel-head">
+            <h2 id="rooms-title">Rooms</h2>
+          </div>
+          <div id="rooms" class="rooms"></div>
+          <button type="button" class="btn btn-add" id="add-room">Add room</button>
+        </section>
+
+        <section class="panel materials" aria-labelledby="materials-title">
+          <h2 class="section-title" id="materials-title">Materials</h2>
+
+          <div class="field">
+            <label id="sheet-label">Sheet size</label>
+            <div class="seg" role="group" aria-labelledby="sheet-label">
+              <button type="button" id="sheet-4x8" aria-pressed="true">4 × 8 ft</button>
+              <button type="button" id="sheet-4x12" aria-pressed="false">4 × 12 ft</button>
+            </div>
+          </div>
+
+          <div class="waste-row">
+            <div class="field" id="waste-field">
+              <label for="waste">Waste</label>
+              <div class="field-control">
+                <input id="waste" name="waste" type="number" inputmode="decimal" min="0" max="50" step="1" value="10">
+                <span class="suffix">%</span>
+              </div>
+            </div>
+            <div class="chips" role="group" aria-label="Common waste percentages">
+              <button type="button" data-waste="8">8%</button>
+              <button type="button" data-waste="10" aria-pressed="true">10%</button>
+              <button type="button" data-waste="15">15%</button>
+            </div>
+          </div>
+          <p class="hint" id="waste-hint">Added to net area before counting sheets. I usually start at 10%.</p>
+
+          <details class="prices" id="prices">
+            <summary>Optional prices</summary>
+            <div class="price-grid">
+              <div class="field">
+                <label for="price-sheet">Per sheet</label>
+                <div class="field-control">
+                  <span class="prefix">$</span>
+                  <input id="price-sheet" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+                </div>
+              </div>
+              <div class="field">
+                <label for="price-mud">Mud box (4.5 gal)</label>
+                <div class="field-control">
+                  <span class="prefix">$</span>
+                  <input id="price-mud" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+                </div>
+              </div>
+              <div class="field">
+                <label for="price-tape">Tape roll (250 ft)</label>
+                <div class="field-control">
+                  <span class="prefix">$</span>
+                  <input id="price-tape" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+                </div>
+              </div>
+              <div class="field">
+                <label for="price-screws">Screws (per lb)</label>
+                <div class="field-control">
+                  <span class="prefix">$</span>
+                  <input id="price-screws" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <aside class="panel results" id="results" aria-live="polite">
+        <div class="panel-head">
+          <h2>Takeoff</h2>
+        </div>
+        <div id="results-body"></div>
+      </aside>
+    </div>
+
+    <section class="assumptions" aria-labelledby="assumptions-title">
+      <h2 id="assumptions-title">How the numbers are figured</h2>
+      <p>These are common field rules of thumb. I show them here because every job is different, and this should not be treated as a bid.</p>
+      <ul>
+        <li>Walls are 2 × (length + width) × height. Ceilings are length × width.</li>
+        <li>Each door is counted as 3 × 7 ft (21 sq ft). Each window is 3 × 5 ft (15 sq ft). Openings come off the walls, not the ceiling, and never more than the wall area.</li>
+        <li>Waste is added to the net area (walls + ceiling, minus openings) before dividing into sheets. The default is 10%.</li>
+        <li>Joint compound: about 1 gallon per 100 sq ft, then rounded up into 4.5-gallon boxes.</li>
+        <li>Tape: about 375 ft per 1,000 sq ft, in 250 ft rolls.</li>
+        <li>Screws: about 40 per 4 × 8 sheet (1.25 per sq ft), at roughly 90 screws per pound.</li>
+      </ul>
+      <p class="fine">Built with help from Grok.</p>
+    </section>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
