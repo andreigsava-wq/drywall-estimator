@@ -8,6 +8,7 @@
   <title>Drywall Estimator</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1714'/%3E%3Crect x='5' y='5' width='10' height='14' fill='%23f3efe6'/%3E%3Crect x='17' y='5' width='10' height='14' fill='%23c4a574'/%3E%3Crect x='5' y='21' width='22' height='6' fill='%238a3b1c'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="takeoff.css">
 </head>
 <body>
   <div class="wrap">
@@ -20,9 +21,90 @@
       </svg>
       <div>
         <h1>Drywall Estimator</h1>
-        <p class="lede">Quick material takeoffs from your phone. Rough numbers for sheets, mud, tape, and screws. Not a bid.</p>
+        <p class="lede">Plan takeoffs and quick material counts. Rough numbers for sheets, mud, tape, and screws. Not a bid.</p>
       </div>
     </header>
+    <nav class="tabs" role="tablist" aria-label="Mode">
+      <button type="button" role="tab" id="tabbtn-takeoff" data-tab="takeoff" aria-selected="true">Plan takeoff</button>
+      <button type="button" role="tab" id="tabbtn-quick" data-tab="quick" aria-selected="false">Quick calculator</button>
+    </nav>
+  </div>
+
+  <section id="tab-takeoff" class="tk" role="tabpanel" aria-labelledby="tabbtn-takeoff">
+    <div class="tk-bar">
+      <label class="tk-btn tk-file">Open plan (PDF or image)<input type="file" id="tk-file" accept="application/pdf,image/*" hidden></label>
+      <span class="tk-group">
+        <button type="button" class="tk-btn" id="tk-prev" title="Previous page">&lsaquo;</button>
+        <span id="tk-pageinfo">No plan</span>
+        <button type="button" class="tk-btn" id="tk-next" title="Next page">&rsaquo;</button>
+      </span>
+      <span class="tk-group">
+        <button type="button" class="tk-btn" id="tk-zoomout" title="Zoom out">&minus;</button>
+        <button type="button" class="tk-btn" id="tk-fit" title="Fit page">Fit</button>
+        <button type="button" class="tk-btn" id="tk-zoomin" title="Zoom in">+</button>
+      </span>
+      <span class="tk-group" role="group" aria-label="Tools">
+        <button type="button" class="tk-btn tk-tool" data-tool="select" aria-pressed="true" title="Select / pan (V)">Select</button>
+        <button type="button" class="tk-btn tk-tool" data-tool="measure" title="Draw with the active condition (D)">Draw</button>
+        <button type="button" class="tk-btn tk-tool" data-tool="calibrate" title="Calibrate scale by two points">Calibrate</button>
+      </span>
+      <span class="tk-group">
+        <label for="tk-scale">Scale</label>
+        <select id="tk-scale"></select>
+        <span id="tk-dpi-wrap" hidden><label for="tk-dpi">DPI</label><input id="tk-dpi" type="number" min="10" step="1" value="150"></span>
+      </span>
+      <span class="tk-group">
+        <button type="button" class="tk-btn" id="tk-undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button type="button" class="tk-btn" id="tk-redo" title="Redo (Ctrl+Y)">Redo</button>
+        <button type="button" class="tk-btn" id="tk-delete" title="Delete selected (Del)">Delete</button>
+      </span>
+    </div>
+    <p class="tk-status" id="tk-status" aria-live="polite">Open a plan to start. Set the scale for each page, pick a condition, then Draw.</p>
+    <div class="tk-main">
+      <aside class="tk-side">
+        <h2>Conditions</h2>
+        <ul id="tk-conds" class="tk-conds"></ul>
+        <div class="tk-add">
+          <button type="button" class="tk-btn" data-add="linear">+ Linear</button>
+          <button type="button" class="tk-btn" data-add="area">+ Area</button>
+          <button type="button" class="tk-btn" data-add="count">+ Count</button>
+        </div>
+        <div id="tk-edit" class="tk-edit"></div>
+      </aside>
+      <div class="tk-view" id="tk-view" tabindex="0">
+        <div class="tk-stage" id="tk-stage">
+          <canvas id="tk-canvas"></canvas>
+          <svg id="tk-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+        <div class="tk-calib" id="tk-calib" hidden>
+          <label for="tk-calib-len">Known length</label>
+          <input id="tk-calib-len" placeholder="e.g. 12'6&quot;">
+          <button type="button" class="tk-btn" id="tk-calib-ok">Set scale</button>
+          <button type="button" class="tk-btn" id="tk-calib-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <section class="tk-totals">
+      <div class="tk-totals-head">
+        <h2>Totals</h2>
+        <span class="tk-group">
+          <button type="button" class="tk-btn" id="tk-csv">Export CSV</button>
+          <button type="button" class="tk-btn" id="tk-json">Export project</button>
+          <label class="tk-btn">Import project<input type="file" id="tk-import" accept="application/json,.json" hidden></label>
+          <button type="button" class="tk-btn" id="tk-new">New project</button>
+        </span>
+      </div>
+      <div class="tk-table-wrap"><table id="tk-table"></table></div>
+      <div id="tk-summary" class="tk-summary"></div>
+      <details class="tk-factors">
+        <summary>Coverage factors and accessory prices (editable)</summary>
+        <p class="hint">Rules of thumb I start with, not industry standards. Change them to match your jobs. Mud and tape are figured on the finished face only; boards and screws on every layer.</p>
+        <div id="tk-factors" class="tk-factor-grid"></div>
+      </details>
+    </section>
+  </section>
+
+  <div class="wrap" id="tab-quick" role="tabpanel" aria-labelledby="tabbtn-quick" hidden>
 
     <div class="layout">
       <div>
@@ -120,5 +202,6 @@
     </section>
   </div>
   <script type="module" src="app.js"></script>
+  <script type="module" src="takeoff-app.js"></script>
 </body>
 </html>
