@@ -153,6 +153,11 @@ export function conditionTotals(cond, qty, factors = DEFAULT_FACTORS) {
   } else {
     ea = qty;
   }
+  const grossFaceSf = faceSf;
+  const deducted = Math.min(grossFaceSf, Math.max(0, num(cond.deductSqFt, 0)));
+  faceSf = grossFaceSf - deducted;
+  if (cond.type === "linear" || cond.type === "area") sf = faceSf;
+  boardSf = faceSf * layers;
   const waste = Math.max(0, num(cond.waste, 0)) / 100;
   const sheetArea = BOARD_SIZES[cond.boardSize] || 32;
   const boardSfWithWaste = boardSf * (1 + waste);
@@ -163,7 +168,7 @@ export function conditionTotals(cond, qty, factors = DEFAULT_FACTORS) {
   const unitCost = Math.max(0, num(cond.unitCost, 0));
   const costQty = { sheet: sheets, SF: boardSf, LF: lf, EA: ea }[cond.costUnit] ?? 0;
   return {
-    lf, sf, ea, faceSf, boardSf, boardSfWithWaste, sheets,
+    lf, sf, ea, faceSf, grossFaceSf, boardSf, boardSfWithWaste, sheets,
     mudGal, tapeFt, screws,
     cost: unitCost * costQty,
   };
@@ -194,12 +199,17 @@ export function projectTotals(rows, factors = DEFAULT_FACTORS, prices = {}) {
 export function computeTakeoff(project) {
   const factors = { ...DEFAULT_FACTORS, ...(project.factors || {}) };
   const rows = project.conditions.map((c) => {
-    let qty = 0, unscaled = 0;
+    let qty = 0, unscaled = 0, measured = 0;
     for (const m of project.measurements) {
       if (m.conditionId !== c.id) continue;
+      measured++;
       const fpu = project.scales?.[m.page]?.feetPerUnit;
       if (m.kind !== "count" && !(fpu > 0)) unscaled++;
       qty += measureQuantity(m, fpu);
+    }
+    if (!measured) {
+      const manual = Number(c.manualQty);
+      if (Number.isFinite(manual) && manual > 0) qty = manual;
     }
     return { condition: c, qty, unscaled, ...conditionTotals(c, qty, factors) };
   });

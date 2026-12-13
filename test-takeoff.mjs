@@ -86,4 +86,30 @@ const csv = T.totalsCsv(tk);
 assert.ok(csv.startsWith("Condition,Type"));
 assert.ok(csv.includes("TOTAL"));
 
+// Imported length (no drawing) and an opening deduction off the face only
+const imported = {
+  ...T.defaultCondition("linear"),
+  id: "imp",
+  height: 8,
+  sides: 1,
+  layers: 1,
+  boardSize: "4x8",
+  waste: 0,
+  manualQty: 10,
+  deductSqFt: 16,
+};
+const importedTakeoff = T.computeTakeoff({ conditions: [imported], measurements: [], scales: {} });
+close(importedTakeoff.rows[0].lf, 10);
+close(importedTakeoff.rows[0].faceSf, 64); // 10 x 8 - 16
+assert.equal(importedTakeoff.rows[0].sheets, 2);
+assert.equal(importedTakeoff.rows[0].unscaled, 0);
+
+// A drawn measurement wins over a typed length
+const drawn = T.computeTakeoff({
+  conditions: [{ ...imported, manualQty: 50 }],
+  scales: { 0: { feetPerUnit: fpu } },
+  measurements: [{ conditionId: "imp", page: 0, kind: "line", points: [[0, 0], [180, 0]] }],
+});
+close(drawn.rows[0].lf, 10);
+
 console.log("takeoff math: all checks passed");

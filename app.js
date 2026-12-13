@@ -6,6 +6,7 @@ import {
   summaryText,
   validateRoom,
 } from "./calc.js";
+import { drywallTakeoffFile, materialsCsv, readInterchange } from "./interchange.js";
 
 const STORAGE_KEY = "drywall-estimator:v1";
 
@@ -122,7 +123,7 @@ function renderRooms() {
     article.innerHTML = `
       <div class="room-top">
         <label class="visually-hidden" for="name-${room.id}">Room name</label>
-        <input class="room-name" id="name-${room.id}" data-field="name" value="${escapeAttr(room.name)}" maxlength="40">
+        <input class="room-name" id="name-${room.id}" data-field="name" value="${escapeAttr(room.name)}" maxlength="60">
         <button type="button" class="btn-ghost" data-remove="${room.id}" ${state.rooms.length === 1 ? "disabled" : ""} aria-label="Remove ${escapeAttr(room.name)}">Remove</button>
       </div>
       <div class="grid-3">
@@ -266,10 +267,6 @@ function renderResults() {
         <tbody>${roomRows}</tbody>
       </table>
     </details>
-    <div class="actions">
-      <button type="button" class="btn" id="copy-summary">Copy summary</button>
-      <button type="button" class="btn-ghost" id="print-summary">Print</button>
-    </div>
     ${result.openingsExceeded ? `<p class="warn" style="color:#f3c1b8">At least one room had more opening area than wall area. Those openings were capped at the wall area.</p>` : ""}
   `;
 }
@@ -362,9 +359,105 @@ bindPrice(priceMud, "mudBox");
 bindPrice(priceTape, "tapeRoll");
 bindPrice(priceScrews, "screwsPound");
 
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function setQuickNote(text, isError) {
+  const el = document.querySelector("#quick-note");
+  if (!el) return;
+  el.textContent = text || "";
+  el.hidden = !text;
+  el.classList.toggle("warn", Boolean(isError));
+}
+
+function roomsLookEmpty() {
+  return state.rooms.every((room) => String(room.length).trim() === "" && String(room.width).trim() === "");
+}
+
+function applyRooms(model) {
+  state.rooms = model.rooms.map((room, i) => ({
+    id: crypto.randomUUID ? crypto.randomUUID() : `room-${Date.now()}-${i}`,
+    name: room.name,
+    length: String(room.length),
+    width: String(room.width),
+    height: String(room.height),
+    doors: String(room.doors),
+    windows: String(room.windows),
+  }));
+  if (!state.rooms.length) state.rooms = [newRoom(0)];
+  state.sheetSize = model.sheetSize === "4x12" ? "4x12" : "4x8";
+  state.wastePercent = String(model.wastePercent);
+  if (model.prices) {
+    const text = (value) => (value ? String(value) : "");
+    state.prices = {
+      sheet: text(model.prices.sheet),
+      mudBox: text(model.prices.mudBox),
+      tapeRoll: text(model.prices.tapeRoll),
+      screwsPound: text(model.prices.screwsPound),
+    };
+  }
+  render();
+  setQuickNote(model.message, false);
+  document.dispatchEvent(new CustomEvent("drywall-show-tab", { detail: "quick" }));
+}
+
+function readSuiteFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const model = readInterchange(String(reader.result));
+      if (model.destination === "rooms") {
+        if (!roomsLookEmpty() && !confirm("Replace the rooms in the quick calculator with this takeoff?")) {
+          setQuickNote("Import cancelled.", true);
+          return;
+        }
+        applyRooms(model);
+        return;
+      }
+      document.dispatchEvent(new CustomEvent("drywall-import-walls", { detail: model }));
+    } catch (err) {
+      setQuickNote(err.message, true);
+      document.dispatchEvent(new CustomEvent("drywall-status", { detail: err.message }));
+    }
+  };
+  reader.readAsText(file);
+}
+
+document.querySelector("#suite-file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (file) readSuiteFile(file);
+});
+
 document.querySelector("#results").addEventListener("click", async (event) => {
   if (event.target.id === "print-summary") {
     window.print();
+    return;
+  }
+  if (event.target.id === "quick-csv") {
+    download("drywall-materials.csv", materialsCsv(resultFromState()), "text/csv");
+    return;
+  }
+  if (event.target.id === "quick-takeoff") {
+    const result = resultFromState();
+    const file = drywallTakeoffFile({
+      name: "Drywall takeoff",
+      sheetSize: state.sheetSize,
+      wastePercent: state.wastePercent,
+      rooms: state.rooms,
+      prices: state.prices,
+      quantities: result,
+    });
+    download("drywall-takeoff.json", JSON.stringify(file, null, 2), "application/json");
+    return;
+  }
+  if (event.target.id === "quick-import-btn") {
+    document.querySelector("#suite-file").click();
     return;
   }
   if (event.target.id !== "copy-summary") return;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="A phone-friendly drywall takeoff calculator. Enter room sizes and get a rough list of sheets, mud, tape, and screws.">
+  <meta name="description" content="A phone-friendly drywall takeoff. Enter rooms or import a Home Design Planner floor plan and get sheets, mud, tape, and screws.">
   <meta name="theme-color" content="#f3efe6">
   <title>Drywall Estimator</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1714'/%3E%3Crect x='5' y='5' width='10' height='14' fill='%23f3efe6'/%3E%3Crect x='17' y='5' width='10' height='14' fill='%23c4a574'/%3E%3Crect x='5' y='21' width='22' height='6' fill='%238a3b1c'/%3E%3C/svg%3E">
@@ -24,6 +24,18 @@
         <p class="lede">Plan takeoffs and quick material counts. Rough numbers for sheets, mud, tape, and screws. Not a bid.</p>
       </div>
     </header>
+    <nav class="flow" aria-label="Urban development toolkit">
+      <span class="flow-label">Floor plan</span>
+      <a href="../home-design-planner/" title="Design one building"><span class="n">1</span>Building</a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a href="./" aria-current="page" title="Sheets, mud, tape, and screws from wall lengths"><span class="n">2</span>Drywall</a>
+      <span class="flow-label">Building type, then the site</span>
+      <a href="../home-design-planner/" title="Design one building"><span class="n">1</span>Building</a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a href="../city-planner/" title="Lay out zones and streets"><span class="n">2</span>Site</a>
+      <span class="arrow" aria-hidden="true">→</span>
+      <a href="../infrastructure-estimator/" title="Price streets and utilities"><span class="n">3</span>Infrastructure</a>
+    </nav>
     <nav class="tabs" role="tablist" aria-label="Mode">
       <button type="button" role="tab" id="tabbtn-takeoff" data-tab="takeoff" aria-selected="true">Plan takeoff</button>
       <button type="button" role="tab" id="tabbtn-quick" data-tab="quick" aria-selected="false">Quick calculator</button>
@@ -59,7 +71,7 @@
         <button type="button" class="tk-btn" id="tk-delete" title="Delete selected (Del)">Delete</button>
       </span>
     </div>
-    <p class="tk-status" id="tk-status" aria-live="polite">Open a plan to start. Set the scale for each page, pick a condition, then Draw.</p>
+    <p class="tk-status" id="tk-status" aria-live="polite">Open a plan to draw, or use Import floor plan for wall lengths from the Home Design Planner. Set the scale for each page before you draw.</p>
     <div class="tk-main">
       <aside class="tk-side">
         <h2>Conditions</h2>
@@ -88,7 +100,10 @@
       <div class="tk-totals-head">
         <h2>Totals</h2>
         <span class="tk-group">
+          <button type="button" class="tk-btn" id="tk-print">Print</button>
           <button type="button" class="tk-btn" id="tk-csv">Export CSV</button>
+          <button type="button" class="tk-btn" id="tk-takeoff">Export takeoff</button>
+          <button type="button" class="tk-btn" id="tk-floor">Import floor plan</button>
           <button type="button" class="tk-btn" id="tk-json">Export project</button>
           <label class="tk-btn">Import project<input type="file" id="tk-import" accept="application/json,.json" hidden></label>
           <button type="button" class="tk-btn" id="tk-new">New project</button>
@@ -184,6 +199,14 @@
           <h2>Takeoff</h2>
         </div>
         <div id="results-body"></div>
+        <div class="actions">
+          <button type="button" class="btn" id="copy-summary">Copy summary</button>
+          <button type="button" class="btn-ghost" id="print-summary">Print</button>
+          <button type="button" class="btn-ghost" id="quick-csv">Export CSV</button>
+          <button type="button" class="btn-ghost" id="quick-takeoff">Export takeoff</button>
+          <button type="button" class="btn-ghost" id="quick-import-btn">Import floor plan</button>
+        </div>
+        <p class="hint" id="quick-note" hidden></p>
       </aside>
     </div>
 
@@ -197,10 +220,12 @@
         <li>Joint compound: about 1 gallon per 100 sq ft, then rounded up into 4.5-gallon boxes.</li>
         <li>Tape: about 375 ft per 1,000 sq ft, in 250 ft rolls.</li>
         <li>Screws: about 40 per 4 × 8 sheet (1.25 per sq ft), at roughly 90 screws per pound.</li>
+        <li>Import floor plan reads a Home Design Planner file on the Plan takeoff tab. Exterior walls get one side of board, interior walls (a room on both sides) get two, and each opening comes off using its drawn width. Doors are 7 ft high and windows 5 ft high unless the file says otherwise. If the plan has no ceiling height, walls start at 8 ft.</li>
       </ul>
       <p class="fine">Built with help from Grok.</p>
     </section>
   </div>
+  <input type="file" id="suite-file" accept="application/json,.json" hidden>
   <script type="module" src="app.js"></script>
   <script type="module" src="takeoff-app.js"></script>
 </body>

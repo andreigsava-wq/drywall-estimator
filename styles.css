@@ -126,6 +126,68 @@ a:hover {
   max-width: 36rem;
 }
 
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: -8px 0 18px;
+  font-size: 0.92rem;
+}
+
+.flow-label {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.flow a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px 4px 4px;
+}
+
+.flow a:hover {
+  border-color: var(--line-strong);
+}
+
+.flow a[aria-current="page"] {
+  background: var(--ink);
+  color: var(--results-ink);
+  border-color: var(--ink);
+}
+
+.flow .n {
+  display: inline-grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.flow a[aria-current="page"] .n {
+  background: var(--accent);
+  color: #fff;
+}
+
+.flow .arrow {
+  color: var(--ink-faint);
+}
+
 .layout {
   display: grid;
   gap: 20px;
@@ -486,8 +548,13 @@ a:hover {
   box-shadow: var(--shadow), 0 24px 48px -28px rgba(26, 23, 20, 0.55);
 }
 
-.results h2 {
+.results h2,
+.results .hint {
   color: var(--results-muted);
+}
+
+.results .warn {
+  color: #f3c1b8;
 }
 
 .hero {
@@ -827,6 +894,8 @@ a:hover {
   .actions,
   .prices,
   .chips,
+  .flow,
+  .tabs,
   .room .btn-ghost {
     display: none !important;
   }

@@ -3,6 +3,7 @@ import {
   feetPerUnitFromPreset, feetPerUnitFromCalibration, parseFeetInches, formatFeetInches,
   measureQuantity, defaultCondition, computeTakeoff, totalsCsv,
 } from "./takeoff-calc.js";
+import { conditionsFromModel, takeoffFileFromRows } from "./interchange.js";
 
 const KEY = "drywall-estimator:takeoff:v1";
 const TAB_KEY = "drywall-estimator:tab";
@@ -407,12 +408,16 @@ function renderConditions() {
   if (!c) { $("#tk-edit").innerHTML = ""; return; }
   const opt = (vals, cur) => vals.map((v) => `<option ${String(v) === String(cur) ? "selected" : ""}>${esc(v)}</option>`).join("");
   const drywall = c.type !== "count";
+  const drawn = project.measurements.some((m) => m.conditionId === c.id);
+  const typedQty = !drawn && (c.type === "linear" || c.type === "area");
   $("#tk-edit").innerHTML = `
     <label for="ce-name">Name</label><input id="ce-name" data-f="name" value="${esc(c.name)}">
     <label for="ce-color">Color</label><input id="ce-color" data-f="color" type="color" value="${esc(c.color)}">
     <label for="ce-type">Type</label><select id="ce-type" data-f="type">${["linear", "area", "count"].map((t) => `<option value="${t}" ${t === c.type ? "selected" : ""}>${t}</option>`).join("")}</select>
+    ${typedQty ? `<label for="ce-qty">${c.type === "linear" ? "Length (ft)" : "Area (sq ft)"}</label><input id="ce-qty" data-f="manualQty" type="number" min="0" step="0.1" value="${c.manualQty ?? ""}">` : ""}
     ${c.type === "linear" ? `<label for="ce-h">Wall height (ft)</label><input id="ce-h" data-f="height" type="number" step="0.5" min="0" value="${c.height}">
     <label for="ce-sides">Sides</label><select id="ce-sides" data-f="sides">${opt([1, 2], c.sides)}</select>` : ""}
+    ${Number(c.deductSqFt) > 0 ? `<label for="ce-deduct">Openings deducted (sq ft)</label><input id="ce-deduct" data-f="deductSqFt" type="number" min="0" step="0.1" value="${c.deductSqFt}">` : ""}
     ${drywall ? `<label for="ce-layers">Layers</label><select id="ce-layers" data-f="layers">${opt([1, 2, 3], c.layers)}</select>
     <label for="ce-board">Board</label><select id="ce-board" data-f="boardSize">${opt(Object.keys(BOARD_SIZES), c.boardSize)}</select>
     <label for="ce-btype">Board type</label><select id="ce-btype" data-f="boardType">${opt(BOARD_TYPES, c.boardType)}</select>
@@ -439,7 +444,7 @@ $("#tk-edit").addEventListener("change", (e) => {
   const f = e.target.dataset.f, c = activeCond();
   if (!f || !c) return;
   let v = e.target.value;
-  if (["height", "sides", "layers", "waste", "unitCost"].includes(f)) v = Number(v) || 0;
+  if (["height", "sides", "layers", "waste", "unitCost", "manualQty", "deductSqFt"].includes(f)) v = Number(v) || 0;
   mutate(() => {
     c[f] = v;
     if (f === "type") {
@@ -514,6 +519,54 @@ function download(name, text, type) {
 }
 const baseName = () => (project.planName || "takeoff").replace(/\.[^.]+$/, "");
 $("#tk-csv").addEventListener("click", () => download(`${baseName()}-totals.csv`, totalsCsv(computeTakeoff(project)), "text/csv"));
+$("#tk-print").addEventListener("click", () => window.print());
+$("#tk-takeoff").addEventListener("click", () => {
+  const file = takeoffFileFromRows({
+    name: baseName(),
+    prices: project.prices,
+    factors: project.factors,
+  }, computeTakeoff(project));
+  download(`${baseName()}.drywall-takeoff.json`, JSON.stringify(file, null, 2), "application/json");
+});
+$("#tk-floor").addEventListener("click", () => $("#suite-file").click());
+function noteBoth(text, isError) {
+  status(text);
+  const note = document.querySelector("#quick-note");
+  if (!note) return;
+  note.textContent = text || "";
+  note.hidden = !text;
+  note.classList.toggle("warn", Boolean(isError));
+}
+document.addEventListener("drywall-show-tab", (event) => showTab(event.detail));
+document.addEventListener("drywall-status", (event) => noteBoth(event.detail, true));
+document.addEventListener("drywall-import-walls", (event) => {
+  const model = event.detail;
+  const drafts = conditionsFromModel(model);
+  if (!drafts.length) {
+    noteBoth(model.message || "Nothing to measure in that file.", true);
+    return;
+  }
+  const dirty = project.measurements.length > 0 || project.conditions.some((c) => Number(c.manualQty) > 0);
+  if (dirty && !confirm("Replace the current conditions with this import?")) {
+    status("Import cancelled.");
+    return;
+  }
+  mutate(() => {
+    project.conditions = drafts.map((draft, i) => ({ ...defaultCondition(draft.type, i + 1), ...draft }));
+    project.activeId = project.conditions[0].id;
+    project.measurements = [];
+    if (model.factors) project.factors = { ...DEFAULT_FACTORS, ...model.factors };
+    if (model.prices) {
+      if (model.prices.mudBox != null) project.prices.mudBox = model.prices.mudBox;
+      if (model.prices.tapeRoll != null) project.prices.tapeRoll = model.prices.tapeRoll;
+      const screw = model.prices.screwLb ?? model.prices.screwsPound;
+      if (screw != null) project.prices.screwLb = screw;
+    }
+  });
+  renderFactors();
+  showTab("takeoff");
+  noteBoth(model.message, false);
+});
 $("#tk-json").addEventListener("click", () => download(`${baseName()}-project.json`, JSON.stringify(project, null, 2), "application/json"));
 $("#tk-import").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = "";
