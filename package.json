@@ -1,0 +1,9 @@
+{
+  "name": "drywall-estimator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test-calc.mjs && node test-takeoff.mjs && node test-interchange.mjs"
+  }
+}
