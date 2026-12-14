@@ -44,7 +44,7 @@
 
   <section id="tab-takeoff" class="tk" role="tabpanel" aria-labelledby="tabbtn-takeoff">
     <div class="tk-bar">
-      <label class="tk-btn tk-file">Open plan (PDF or image)<input type="file" id="tk-file" accept="application/pdf,image/*" hidden></label>
+      <label class="tk-btn tk-file" title="Choose one or more PDFs. They stay on this device.">Add PDFs<input type="file" id="tk-file" accept="application/pdf,image/*" multiple hidden></label>
       <span class="tk-group">
         <button type="button" class="tk-btn" id="tk-prev" title="Previous page">&lsaquo;</button>
         <span id="tk-pageinfo">No plan</span>
@@ -60,6 +60,16 @@
         <button type="button" class="tk-btn tk-tool" data-tool="measure" title="Draw with the active condition (D)">Draw</button>
         <button type="button" class="tk-btn tk-tool" data-tool="calibrate" title="Calibrate scale by two points">Calibrate</button>
       </span>
+      <span class="tk-group" role="group" aria-label="Wall type">
+        <button type="button" class="tk-btn tk-wall" data-wall="exterior" aria-pressed="true" title="Draw an exterior wall (one side of board)">Exterior</button>
+        <button type="button" class="tk-btn tk-wall" data-wall="interior" aria-pressed="false" title="Draw an interior wall (both sides)">Interior</button>
+      </span>
+      <span class="tk-group">
+        <label for="tk-wall-h">Height</label>
+        <input id="tk-wall-h" type="number" inputmode="decimal" min="0" step="0.5" value="8">
+        <span>ft</span>
+      </span>
+      <button type="button" class="tk-btn" id="tk-to-estimate" title="Copy exterior and interior lengths into the quick calculator">Add to estimate</button>
       <span class="tk-group">
         <label for="tk-scale">Scale</label>
         <select id="tk-scale"></select>
@@ -71,7 +81,9 @@
         <button type="button" class="tk-btn" id="tk-delete" title="Delete selected (Del)">Delete</button>
       </span>
     </div>
-    <p class="tk-status" id="tk-status" aria-live="polite">Open a plan to draw, or use Import floor plan for wall lengths from the Home Design Planner. Set the scale for each page before you draw.</p>
+    <p class="tk-status" id="tk-status" aria-live="polite">Add one or more PDFs, or drop them on the plan. Nothing is uploaded. Set the scale, then draw exterior or interior walls.</p>
+    <p class="tk-running" id="tk-running">Exterior 0 ft · Interior 0 ft</p>
+    <div class="tk-plans" id="tk-plans" hidden></div>
     <div class="tk-main">
       <aside class="tk-side">
         <h2>Conditions</h2>
@@ -83,17 +95,21 @@
         </div>
         <div id="tk-edit" class="tk-edit"></div>
       </aside>
-      <div class="tk-view" id="tk-view" tabindex="0">
-        <div class="tk-stage" id="tk-stage">
-          <canvas id="tk-canvas"></canvas>
-          <svg id="tk-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="tk-stage-col">
+        <div class="tk-view" id="tk-view" tabindex="0">
+          <div class="tk-stage" id="tk-stage">
+            <canvas id="tk-canvas"></canvas>
+            <svg id="tk-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <p class="tk-empty" id="tk-empty">Drop PDFs here, or use Add PDFs. The files stay on this device.</p>
+          <div class="tk-calib" id="tk-calib" hidden>
+            <label for="tk-calib-len">Known length</label>
+            <input id="tk-calib-len" placeholder="e.g. 12'6&quot;">
+            <button type="button" class="tk-btn" id="tk-calib-ok">Set scale</button>
+            <button type="button" class="tk-btn" id="tk-calib-cancel">Cancel</button>
+          </div>
         </div>
-        <div class="tk-calib" id="tk-calib" hidden>
-          <label for="tk-calib-len">Known length</label>
-          <input id="tk-calib-len" placeholder="e.g. 12'6&quot;">
-          <button type="button" class="tk-btn" id="tk-calib-ok">Set scale</button>
-          <button type="button" class="tk-btn" id="tk-calib-cancel">Cancel</button>
-        </div>
+        <div class="tk-thumbs" id="tk-thumbs" aria-label="Page thumbnails"></div>
       </div>
     </div>
     <section class="tk-totals">
@@ -126,6 +142,33 @@
         <section class="panel" aria-labelledby="rooms-title">
           <div class="panel-head">
             <h2 id="rooms-title">Rooms</h2>
+          </div>
+          <div class="wall-lengths">
+            <h3 class="section-title">Wall lengths</h3>
+            <div class="grid-3">
+              <div class="field">
+                <label for="wall-exterior">Exterior</label>
+                <div class="field-control">
+                  <input id="wall-exterior" type="number" inputmode="decimal" min="0" step="0.01" value="">
+                  <span class="suffix">ft</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="wall-interior">Interior</label>
+                <div class="field-control">
+                  <input id="wall-interior" type="number" inputmode="decimal" min="0" step="0.01" value="">
+                  <span class="suffix">ft</span>
+                </div>
+              </div>
+              <div class="field" id="wall-height-field">
+                <label for="wall-height">Height</label>
+                <div class="field-control">
+                  <input id="wall-height" type="number" inputmode="decimal" min="0" step="0.5" value="8">
+                  <span class="suffix">ft</span>
+                </div>
+              </div>
+            </div>
+            <p class="hint">From a plan, or type them in. Exterior is one side of board. Interior is both sides. Added on top of the rooms below.</p>
           </div>
           <div id="rooms" class="rooms"></div>
           <button type="button" class="btn btn-add" id="add-room">Add room</button>
@@ -221,6 +264,7 @@
         <li>Tape: about 375 ft per 1,000 sq ft, in 250 ft rolls.</li>
         <li>Screws: about 40 per 4 × 8 sheet (1.25 per sq ft), at roughly 90 screws per pound.</li>
         <li>Import floor plan reads a Home Design Planner file on the Plan takeoff tab. Exterior walls get one side of board, interior walls (a room on both sides) get two, and each opening comes off using its drawn width. Doors are 7 ft high and windows 5 ft high unless the file says otherwise. If the plan has no ceiling height, walls start at 8 ft.</li>
+        <li>Plan PDFs stay on this device. Exterior length is one side of board and interior length is both sides. Add to estimate copies those lengths into Wall lengths, using the height already entered.</li>
       </ul>
       <p class="fine">Built with help from Grok.</p>
     </section>

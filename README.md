@@ -28,6 +28,7 @@ Drywall reads the floor plan (wall lengths). The City Planner reads the building
 
 - **Quick calculator** for rooms: length, width, ceiling height, doors, windows, sheet size, waste, optional prices.
 - **Plan takeoff** on a PDF or image: scale or calibrate, draw linear / area / count conditions, edit handles, undo.
+- **Several PDFs at once.** Add them together or drop them on the plan. Thumbnails, zoom, and page to page across the set. Lengths copy into the quick calculator. The files stay on your device.
 - **Import floor plan** from the Home Design Planner. Shared walls are counted once. Exterior gets one side of board, interior gets two. Openings come off the face they sit on.
 - **Export takeoff** writes `urban-dev/drywall-takeoff` (version 1) so the same file loads again here.
 - **Materials list:** copy, print, or CSV. The plan tab also exports a condition CSV.
@@ -38,13 +39,21 @@ Drywall reads the floor plan (wall lengths). The City Planner reads the building
 
 The **Plan takeoff** tab works like a stripped-down On-Screen Takeoff, right in the browser. Plans and takeoffs stay on your device.
 
-1. **Open plan** – a PDF (any number of pages) or an image (PNG/JPG). Scroll to zoom, drag to pan, pinch on a tablet. Page arrows or PageUp/PageDown flip sheets.
+1. **Add PDFs** – one or more PDFs, or an image. Drop them on the plan or use Add PDFs. Scroll to zoom, drag to pan, pinch on a tablet. Page arrows or PageUp/PageDown move through every file.
 2. **Scale** – pick a preset per page (1/16" up to 1" = 1'-0", plus 1" = 10'/20'/30'/40'/50'), or hit **Calibrate**, click two ends of a known dimension, and type the length (`12'6"`, `12.5`, `10-6` all work). For images, set the DPI so presets line up. Each page keeps its own scale.
 3. **Conditions** – Linear (walls), Area (ceilings, soffits), or Count (doors, marks). Each has a name, color, wall height, sides (1 or 2), layers, board size (4x8/4x10/4x12), board type (regular, type X, moisture, abuse), waste %, and an optional unit cost (per sheet, SF, LF, or EA).
 4. **Draw** – click a condition, then click points on the plan. Double-click or Enter finishes a run or closes an area; Backspace drops the last point; Esc cancels. Counts are one click each. **Select** (V) to pick a measurement, drag its square handles to edit, Delete to remove. Undo/Redo with Ctrl+Z / Ctrl+Y.
 5. **Import floor plan** – pick `floor-plan.json` from the Home Design Planner (or a `drywall-takeoff.json` that has walls rather than rooms). Exterior length, interior length, and ceiling area show up as conditions. Change the height if 8 ft is wrong. A typed length is used when you have not drawn on a sheet.
 6. **Totals** – per condition and overall: LF, SF, EA, sheets (by board size and type), mud gallons → boxes or buckets, tape → rolls, screws → lbs and boxes, and cost.
-7. **Saving** – everything autosaves in the browser (the plan file too). **Export project** is this app's own file (reopen the plan on the other machine). **Export takeoff** is the shared format. **Export CSV** is the condition table. **Print** prints the totals.
+7. **Saving** – conditions and measurements autosave in the browser. **Export project** is this app's own file (reopen the plan on the other machine). **Export takeoff** is the shared format. **Export CSV** is the condition table. **Print** prints the totals. The PDF itself is not saved.
+
+## Plan PDFs
+
+Add one or more PDFs with the file picker or by dropping them on the plan. Each file shows its name, page count, and size, and can be removed. Pages render in the browser only when you open them: the sheet on screen, and small thumbnails for the pages in the strip. Thumbnails let go of their canvases when they scroll out of view, so a large set does not keep every page in memory. Nothing is uploaded. The PDF stays on your device and is not stored by the app.
+
+Set the scale from the list (including 1/4" = 1'-0" and 1/8" = 1'-0") or click two points on a known dimension and type the length. Draw a wall with clicks, and double-click to finish. Tag the run Exterior (one side of board) or Interior (both sides). The running total is in feet. **Add to estimate** copies those lengths and the wall height into the quick calculator.
+
+Measurements are kept for the session, and in this browser under the file name and size, so opening the same file again brings the lengths back.
 
 ## Quick calculator
 
@@ -103,17 +112,18 @@ Tests are plain Node, no install:
 npm test
 ```
 
-That runs `node test-calc.mjs`, `node test-takeoff.mjs`, and `node test-interchange.mjs`. The same command is what [CI](.github/workflows/ci.yml) runs on push and pull request, on the current Node LTS.
+That runs `node test-calc.mjs`, `node test-takeoff.mjs`, `node test-interchange.mjs`, and `node test-plan-pdf.mjs`. The same command is what [CI](.github/workflows/ci.yml) runs on push and pull request, on the current Node LTS.
 
 pdf.js 4.10.38 (Apache-2.0) is vendored in `vendor/pdfjs/`, so the site needs no CDN. Fonts (Source Sans 3 and Source Serif 4) are self-hosted under the SIL Open Font License, in `fonts/`.
 
 ## Files
 
-- `calc.js`: quick-calculator math (rooms, waste, sheets, mud, tape, screws).
-- `takeoff-calc.js`: scale, calibration, lengths, areas, condition totals. A condition can carry a typed length (`manualQty`) and an opening deduction.
+- `calc.js`: quick-calculator math (rooms, waste, sheets, mud, tape, screws), plus wall lengths handed off from a plan.
+- `plan-pdf.js`: file key (name and size), polyline feet, exterior and interior totals, and the handoff into `estimate()`.
+- `takeoff-calc.js`: scale, calibration, lengths, areas, condition totals. A condition can carry a typed length (`manualQty`) and an opening deduction. A measurement can name the file it was drawn on.
 - `interchange.js`: floor-plan import, drywall-takeoff export/import, and the materials CSV.
 - `app.js` and `takeoff-app.js`: the two tabs.
-- `test-calc.mjs`, `test-takeoff.mjs`, `test-interchange.mjs`: the math checks.
+- `test-calc.mjs`, `test-takeoff.mjs`, `test-interchange.mjs`, `test-plan-pdf.mjs`: the math checks.
 - `SCHEMA.md`: the shared file formats.
 
 ## Not built

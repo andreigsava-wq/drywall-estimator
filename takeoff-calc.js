@@ -195,6 +195,13 @@ export function projectTotals(rows, factors = DEFAULT_FACTORS, prices = {}) {
   return t;
 }
 
+/** Scale for one measurement. A file key keeps each PDF's pages separate. */
+export function feetPerUnitFor(scales, measurement) {
+  if (!scales || !measurement) return undefined;
+  if (measurement.fileKey) return scales[`${measurement.fileKey}#${measurement.page}`]?.feetPerUnit;
+  return scales[measurement.page]?.feetPerUnit;
+}
+
 /** Per-condition rows from a project { conditions, measurements, scales }. */
 export function computeTakeoff(project) {
   const factors = { ...DEFAULT_FACTORS, ...(project.factors || {}) };
@@ -203,7 +210,7 @@ export function computeTakeoff(project) {
     for (const m of project.measurements) {
       if (m.conditionId !== c.id) continue;
       measured++;
-      const fpu = project.scales?.[m.page]?.feetPerUnit;
+      const fpu = feetPerUnitFor(project.scales, m);
       if (m.kind !== "count" && !(fpu > 0)) unscaled++;
       qty += measureQuantity(m, fpu);
     }

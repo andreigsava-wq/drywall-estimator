@@ -121,6 +121,23 @@ function ceilTo(value, step = 1) {
   return Math.ceil(value / step - 1e-10) * step;
 }
 
+/**
+ * Wall lengths measured on a plan.
+ * Exterior is one face of board. Interior is a partition, boarded on both faces.
+ * No ceiling is added here.
+ */
+export function measuredWallArea(walls) {
+  if (!walls || typeof walls !== "object") {
+    return { exteriorFeet: 0, interiorFeet: 0, height: 0, wallSqFt: 0 };
+  }
+  const exteriorFeet = Math.max(0, num(walls.exteriorFeet) || 0);
+  const interiorFeet = Math.max(0, num(walls.interiorFeet) || 0);
+  const height = num(walls.height);
+  const h = Number.isFinite(height) && height > 0 ? height : 0;
+  const wallSqFt = h > 0 ? (exteriorFeet + interiorFeet * 2) * h : 0;
+  return { exteriorFeet, interiorFeet, height: h, wallSqFt };
+}
+
 export function estimate(input) {
   const rooms = Array.isArray(input.rooms) ? input.rooms : [];
   const sheet = SHEET_SIZES[input.sheetSize] || SHEET_SIZES["4x8"];
@@ -142,11 +159,14 @@ export function estimate(input) {
   }));
 
   const completeRooms = roomResults.filter((r) => r.complete);
-  const wallSqFt = completeRooms.reduce((s, r) => s + r.wallSqFt, 0);
+  const measuredWalls = measuredWallArea(input.walls);
+  let wallSqFt = completeRooms.reduce((s, r) => s + r.wallSqFt, 0);
   const ceilingSqFt = completeRooms.reduce((s, r) => s + r.ceilingSqFt, 0);
   const deductedSqFt = completeRooms.reduce((s, r) => s + r.deductedSqFt, 0);
-  const netSqFt = completeRooms.reduce((s, r) => s + r.netSqFt, 0);
+  let netSqFt = completeRooms.reduce((s, r) => s + r.netSqFt, 0);
   const openingsExceeded = completeRooms.some((r) => r.openingsExceeded);
+  wallSqFt += measuredWalls.wallSqFt;
+  netSqFt += measuredWalls.wallSqFt;
 
   const wasteSqFt = netSqFt * (wastePercent / 100);
   const areaWithWaste = netSqFt + wasteSqFt;
@@ -177,7 +197,8 @@ export function estimate(input) {
 
   return {
     rooms: roomResults,
-    completeCount: completeRooms.length,
+    completeCount: completeRooms.length + (measuredWalls.wallSqFt > 0 ? 1 : 0),
+    measuredWalls,
     sheet,
     wastePercent,
     wasteErrors,
@@ -231,7 +252,9 @@ export function summaryText(result, generatedAt) {
   lines.push("");
 
   const complete = result.rooms.filter((r) => r.complete);
-  if (complete.length === 0) {
+  const measured = result.measuredWalls;
+  const hasMeasured = measured && measured.wallSqFt > 0;
+  if (complete.length === 0 && !hasMeasured) {
     lines.push("No complete rooms yet.");
     return lines.join("\n");
   }
@@ -246,6 +269,12 @@ export function summaryText(result, generatedAt) {
     if (room.openingsExceeded) {
       lines.push(`  Note: door and window area was larger than the walls, so I only deducted the wall area.`);
     }
+  }
+
+  if (hasMeasured) {
+    lines.push(
+      `Plan walls: ${trimNum(measured.exteriorFeet)} ft exterior (1 side), ${trimNum(measured.interiorFeet)} ft interior (2 sides), ${trimNum(measured.height)} ft high`
+    );
   }
 
   lines.push("");
