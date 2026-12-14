@@ -221,6 +221,16 @@ a:hover {
   margin-bottom: 14px;
 }
 
+.wall-lengths {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.wall-lengths .section-title {
+  margin-bottom: 10px;
+}
+
 .panel-head h2,
 .section-title {
   margin: 0;

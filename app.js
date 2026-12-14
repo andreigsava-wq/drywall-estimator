@@ -7,6 +7,7 @@ import {
   validateRoom,
 } from "./calc.js";
 import { drywallTakeoffFile, materialsCsv, readInterchange } from "./interchange.js";
+import { applyWallTotals } from "./plan-pdf.js";
 
 const STORAGE_KEY = "drywall-estimator:v1";
 
@@ -22,6 +23,10 @@ const priceMud = document.querySelector("#price-mud");
 const priceTape = document.querySelector("#price-tape");
 const priceScrews = document.querySelector("#price-screws");
 const pricesDetails = document.querySelector("#prices");
+const wallExterior = document.querySelector("#wall-exterior");
+const wallInterior = document.querySelector("#wall-interior");
+const wallHeight = document.querySelector("#wall-height");
+const wallHeightField = document.querySelector("#wall-height-field");
 
 let state = loadState();
 
@@ -43,6 +48,7 @@ function defaultState() {
     sheetSize: "4x8",
     wastePercent: String(DEFAULT_WASTE_PERCENT),
     prices: { sheet: "", mudBox: "", tapeRoll: "", screwsPound: "" },
+    walls: { exteriorFeet: "", interiorFeet: "", height: "8" },
   };
 }
 
@@ -75,6 +81,11 @@ function loadState() {
         tapeRoll: parsed.prices?.tapeRoll ?? "",
         screwsPound: parsed.prices?.screwsPound ?? "",
       },
+      walls: {
+        exteriorFeet: parsed.walls?.exteriorFeet ?? "",
+        interiorFeet: parsed.walls?.interiorFeet ?? "",
+        height: parsed.walls?.height ?? "8",
+      },
     };
   } catch {
     return defaultState();
@@ -95,6 +106,11 @@ function resultFromState() {
     sheetSize: state.sheetSize,
     wastePercent: state.wastePercent,
     prices: state.prices,
+    walls: {
+      exteriorFeet: state.walls.exteriorFeet,
+      interiorFeet: state.walls.interiorFeet,
+      height: state.walls.height,
+    },
   });
 }
 
@@ -202,7 +218,7 @@ function renderMaterials() {
 function renderResults() {
   const result = resultFromState();
   if (result.completeCount === 0) {
-    resultsBody.innerHTML = `<p class="empty">Add a room with length, width, and height to see a takeoff.</p>`;
+    resultsBody.innerHTML = `<p class="empty">Add a room with length, width, and height, or wall lengths from a plan, to see a takeoff.</p>`;
     return;
   }
 
@@ -232,6 +248,7 @@ function renderResults() {
     </div>
     <ul class="stats">
       <li><span class="k">Walls</span><span class="v">${formatNumber(result.wallSqFt, 1)} sq ft</span></li>
+      ${result.measuredWalls?.wallSqFt > 0 ? `<li><span class="k">From plan</span><span class="v">${formatNumber(result.measuredWalls.exteriorFeet, 1)} ft exterior, ${formatNumber(result.measuredWalls.interiorFeet, 1)} ft interior</span></li>` : ""}
       <li><span class="k">Ceilings</span><span class="v">${formatNumber(result.ceilingSqFt, 1)} sq ft</span></li>
       <li><span class="k">Openings deducted</span><span class="v">${formatNumber(result.deductedSqFt, 1)} sq ft</span></li>
       <li><span class="k">Net area</span><span class="v">${formatNumber(result.netSqFt, 1)} sq ft</span></li>
@@ -258,7 +275,7 @@ function renderResults() {
       </div>
     </div>
     ${costBlock}
-    <details class="room-break">
+    ${roomRows ? `<details class="room-break">
       <summary>Per room</summary>
       <table>
         <thead>
@@ -266,7 +283,7 @@ function renderResults() {
         </thead>
         <tbody>${roomRows}</tbody>
       </table>
-    </details>
+    </details>` : ""}
     ${result.openingsExceeded ? `<p class="warn" style="color:#f3c1b8">At least one room had more opening area than wall area. Those openings were capped at the wall area.</p>` : ""}
   `;
 }
@@ -277,12 +294,66 @@ function trim(value) {
   return String(Math.round(n * 100) / 100);
 }
 
+function renderWalls() {
+  if (!wallExterior) return;
+  if (document.activeElement !== wallExterior) wallExterior.value = state.walls.exteriorFeet;
+  if (document.activeElement !== wallInterior) wallInterior.value = state.walls.interiorFeet;
+  if (document.activeElement !== wallHeight) wallHeight.value = state.walls.height;
+  const lengths = String(state.walls.exteriorFeet).trim() !== "" || String(state.walls.interiorFeet).trim() !== "";
+  const height = Number(state.walls.height);
+  wallHeightField.classList.toggle("invalid", lengths && !(height > 0));
+}
+
 function render() {
   renderRooms();
   renderMaterials();
+  renderWalls();
   renderResults();
   saveState();
 }
+
+function bindWall(input, key) {
+  input.addEventListener("input", () => {
+    state.walls[key] = input.value;
+    renderResults();
+    saveState();
+    const lengths = String(state.walls.exteriorFeet).trim() !== "" || String(state.walls.interiorFeet).trim() !== "";
+    const height = Number(state.walls.height);
+    wallHeightField.classList.toggle("invalid", lengths && !(height > 0));
+  });
+}
+bindWall(wallExterior, "exteriorFeet");
+bindWall(wallInterior, "interiorFeet");
+bindWall(wallHeight, "height");
+
+document.addEventListener("drywall-apply-walls", (event) => {
+  const detail = event.detail || {};
+  const next = applyWallTotals(
+    {
+      rooms: state.rooms,
+      sheetSize: state.sheetSize,
+      wastePercent: state.wastePercent,
+      prices: state.prices,
+    },
+    { exteriorFeet: detail.exteriorFeet, interiorFeet: detail.interiorFeet },
+    detail.height
+  );
+  state.walls = {
+    exteriorFeet: trim(next.walls.exteriorFeet),
+    interiorFeet: trim(next.walls.interiorFeet),
+    height: trim(next.walls.height),
+  };
+  render();
+  const skipped = Number(detail.unscaled) || 0;
+  const skipNote = skipped
+    ? ` ${skipped} ${skipped === 1 ? "run had" : "runs had"} no scale and ${skipped === 1 ? "was" : "were"} left out.`
+    : "";
+  setQuickNote(
+    `Plan lengths are in the wall fields: ${state.walls.exteriorFeet} ft exterior, ${state.walls.interiorFeet} ft interior, ${state.walls.height} ft high.${skipNote}`,
+    false
+  );
+  document.dispatchEvent(new CustomEvent("drywall-show-tab", { detail: "quick" }));
+});
 
 roomsEl.addEventListener("input", (event) => {
   const input = event.target.closest("[data-field]");
